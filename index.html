@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>りんご かぞえ ゲーム</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap');
+        
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #a0d8ef; 
+            background-image: linear-gradient(to bottom, #a0d8ef 0%, #a0d8ef 60%, #88cb7f 60%, #88cb7f 100%);
+            touch-action: manipulation; 
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.3s;
+        }
+
+        .apple {
+            font-size: clamp(3rem, 8vw, 5.5rem);
+            filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.2));
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            transform: scale(0);
+        }
+
+        /* リンゴが喜んで跳ねるアニメーション */
+        .apple-jump {
+            animation: jump 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes jump {
+            0% { transform: translateY(0) scale(1); }
+            100% { transform: translateY(-20px) scale(1.1); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .btn-number {
+            font-size: clamp(1.8rem, 5vw, 3rem);
+            transition: all 0.1s ease;
+            box-shadow: 0 6px 0 #d97706, 0 10px 10px rgba(0,0,0,0.2); 
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .btn-number:active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #d97706, 0 2px 2px rgba(0,0,0,0.2);
+        }
+
+        .shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+
+        .feedback-overlay {
+            animation: fadeIn 0.3s forwards;
+        }
+
+        /* 激しい虹色背景アニメーション */
+        .rainbow-bg {
+            animation: rainbow 0.5s infinite;
+        }
+
+        @keyframes rainbow {
+            0% { background-color: rgba(255, 0, 0, 0.4); }
+            20% { background-color: rgba(255, 165, 0, 0.4); }
+            40% { background-color: rgba(255, 255, 0, 0.4); }
+            60% { background-color: rgba(0, 128, 0, 0.4); }
+            80% { background-color: rgba(0, 0, 255, 0.4); }
+            100% { background-color: rgba(238, 130, 238, 0.4); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .correct-mark {
+            animation: popMark 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        
+        @keyframes popMark {
+            0% { transform: scale(0); opacity: 0;}
+            50% { transform: scale(1.2); opacity: 1;}
+            100% { transform: scale(1); opacity: 1;}
+        }
+
+        /* 褒め言葉がドクドク動くアニメーション */
+        .super-text {
+            animation: superPulse 0.6s infinite alternate;
+        }
+
+        @keyframes superPulse {
+            0% { transform: scale(1) rotate(-2deg); }
+            100% { transform: scale(1.15) rotate(2deg); filter: drop-shadow(0 0 15px yellow); }
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col relative">
+
+    <div id="start-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm">
+        <h1 class="text-4xl md:text-6xl text-red-500 font-bold mb-12 text-center drop-shadow-md leading-tight">
+            🍎 りんご かぞえ 🍎<br>ゲーム
+        </h1>
+        <button id="start-btn" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-bold py-6 px-16 rounded-full text-3xl md:text-5xl shadow-lg transform transition hover:scale-105 active:scale-95 border-4 border-white">
+            スタート！
+        </button>
+        <p class="mt-8 text-gray-600 text-xl font-bold bg-white/50 px-6 py-2 rounded-full">※おとが でます</p>
+    </div>
+
+    <div id="game-screen" class="hidden flex-1 flex flex-col p-2 md:p-6 pb-6">
+        <div class="flex justify-between items-center mb-2 bg-white/70 p-3 rounded-2xl shadow-sm border-2 border-white">
+            <h2 class="text-2xl md:text-4xl text-gray-800 font-bold ml-2">りんごは いくつ かな？</h2>
+            <button id="sound-toggle-btn" class="text-3xl p-3 bg-white rounded-full shadow hover:bg-gray-100 transition-colors">
+                🔊
+            </button>
+        </div>
+
+        <div class="flex-1 flex items-center justify-center bg-white/60 border-4 border-white rounded-3xl mb-4 shadow-inner relative overflow-hidden">
+            <div id="apple-container" class="grid grid-cols-5 gap-2 md:gap-6 p-4 place-items-center w-full max-w-4xl mx-auto h-full content-center">
+            </div>
+        </div>
+
+        <div class="h-auto pb-4">
+            <div id="number-buttons" class="grid grid-cols-5 gap-3 md:gap-5 max-w-4xl mx-auto px-2">
+            </div>
+        </div>
+    </div>
+
+    <!-- フィードバック画面 -->
+    <div id="feedback-screen" class="hidden absolute inset-0 z-40 bg-black/20 flex flex-col items-center justify-center feedback-overlay">
+        <div id="feedback-mark" class="text-[15rem] md:text-[20rem] font-bold drop-shadow-2xl correct-mark leading-none">
+        </div>
+        <div id="feedback-text" class="text-4xl md:text-6xl font-black text-white drop-shadow-lg mt-8 correct-mark border-4 border-current">
+        </div>
+    </div>
+
+    <script>
+        let audioCtx;
+        let isSoundOn = true;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, vol = 0.1) {
+            if (!isSoundOn || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.02);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playPopSound() {
+            playTone(400 + Math.random() * 200, 'sine', 0.15, 0.2);
+        }
+
+        // 超ド派手なファンファーレ音
+        function playSuperCorrectSound() {
+            if (!isSoundOn || !audioCtx) return;
+            
+            // ファンファーレのメロディ (ド・ミ・ソ・ド・ソ・高ド)
+            const notes = [
+                { f: 523.25, t: 0.0, d: 0.15 }, // ド
+                { f: 659.25, t: 0.15, d: 0.15 }, // ミ
+                { f: 783.99, t: 0.3, d: 0.15 }, // ソ
+                { f: 1046.50, t: 0.45, d: 0.15 }, // ド
+                { f: 783.99, t: 0.6, d: 0.15 }, // ソ
+                { f: 1046.50, t: 0.75, d: 0.8 }, // ド（長）
+                { f: 1318.51, t: 0.75, d: 0.8 }, // ミ（長・和音）
+                { f: 1567.98, t: 0.75, d: 0.8 }  // ソ（長・和音）
+            ];
+
+            notes.forEach(note => {
+                setTimeout(() => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'square'; // 少し派手な音色に変更
+                    osc.frequency.value = note.f;
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + note.d);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + note.d);
+                }, note.t * 1000);
+            });
+        }
+
+        function playIncorrectSound() {
+            playTone(150, 'sawtooth', 0.3, 0.15);
+            setTimeout(() => playTone(150, 'sawtooth', 0.4, 0.15), 150);
+        }
+
+        let targetNumber = 0;
+        let isAnimating = false;
+
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const startBtn = document.getElementById('start-btn');
+        const soundToggleBtn = document.getElementById('sound-toggle-btn');
+        const appleContainer = document.getElementById('apple-container');
+        const numberButtonsContainer = document.getElementById('number-buttons');
+        const feedbackScreen = document.getElementById('feedback-screen');
+        const feedbackMark = document.getElementById('feedback-mark');
+        const feedbackText = document.getElementById('feedback-text');
+
+        // 大げさな褒め言葉リスト
+        const praiseWords = [
+            'てんさい！！',
+            'すごい！！',
+            'やったね！！',
+            'だいせいかい！',
+            'パーフェクト！',
+            'かっこいい！',
+            'すばらしい！'
+        ];
+
+        function createButtons() {
+            numberButtonsContainer.innerHTML = '';
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.className = `btn-number bg-yellow-300 text-yellow-900 font-bold rounded-2xl py-4 md:py-8 w-full text-center cursor-pointer select-none border-2 border-yellow-100`;
+                btn.textContent = i;
+                
+                btn.addEventListener('click', () => handleAnswer(i, btn));
+                numberButtonsContainer.appendChild(btn);
+            }
+        }
+
+        function generateQuestion() {
+            isAnimating = true; 
+            appleContainer.innerHTML = '';
+            
+            let newNumber = targetNumber;
+            while(newNumber === targetNumber) {
+                newNumber = Math.floor(Math.random() * 10) + 1;
+            }
+            targetNumber = newNumber;
+
+            let currentAppleCount = 0;
+            
+            function showNextApple() {
+                if (currentAppleCount < targetNumber) {
+                    const apple = document.createElement('div');
+                    apple.className = 'apple';
+                    apple.textContent = '🍎';
+                    appleContainer.appendChild(apple);
+                    
+                    playPopSound();
+                    currentAppleCount++;
+                    
+                    setTimeout(showNextApple, 250); 
+                } else {
+                    isAnimating = false; 
+                }
+            }
+            
+            setTimeout(showNextApple, 500);
+        }
+
+        function handleAnswer(selectedNumber, btnElement) {
+            if (isAnimating) return;
+
+            isAnimating = true;
+
+            if (selectedNumber === targetNumber) {
+                btnElement.classList.remove('bg-yellow-300');
+                btnElement.classList.add('bg-green-400');
+                showFeedback(true);
+            } else {
+                btnElement.classList.remove('bg-yellow-300');
+                btnElement.classList.add('bg-gray-400'); 
+                btnElement.classList.add('shake');
+                
+                setTimeout(() => {
+                    btnElement.classList.remove('bg-gray-400');
+                    btnElement.classList.add('bg-yellow-300');
+                    btnElement.classList.remove('shake');
+                }, 500);
+                
+                showFeedback(false);
+            }
+        }
+
+        function showFeedback(isCorrect) {
+            feedbackScreen.classList.remove('hidden');
+            
+            if (isCorrect) {
+                // 背景を虹色にフラッシュ
+                feedbackScreen.classList.add('rainbow-bg');
+                
+                // リンゴをジャンプさせる
+                const apples = document.querySelectorAll('.apple');
+                apples.forEach(apple => apple.classList.add('apple-jump'));
+
+                // ランダムな褒め言葉を選択
+                const randomPraise = praiseWords[Math.floor(Math.random() * praiseWords.length)];
+
+                feedbackMark.textContent = '〇';
+                feedbackMark.className = 'text-[15rem] md:text-[25rem] font-bold text-red-500 drop-shadow-2xl correct-mark leading-none';
+                
+                // 褒め言葉にドクドク動くアニメーション(super-text)を追加
+                feedbackText.innerHTML = randomPraise;
+                feedbackText.className = 'super-text text-5xl md:text-7xl font-black text-red-500 mt-4 bg-white px-12 py-6 rounded-full border-8 border-red-500 shadow-2xl';
+                
+                playSuperCorrectSound();
+                createSuperParticles(); // パーティクルをド派手に
+                
+                // 3.5秒間たっぷり褒める
+                setTimeout(() => {
+                    feedbackScreen.classList.add('hidden');
+                    feedbackScreen.classList.remove('rainbow-bg');
+                    
+                    const buttons = numberButtonsContainer.querySelectorAll('button');
+                    buttons.forEach(btn => {
+                        btn.className = `btn-number bg-yellow-300 text-yellow-900 font-bold rounded-2xl py-4 md:py-8 w-full text-center cursor-pointer select-none border-2 border-yellow-100`;
+                    });
+                    generateQuestion();
+                }, 3500);
+            } else {
+                feedbackScreen.classList.remove('rainbow-bg');
+                feedbackMark.textContent = '×';
+                feedbackMark.className = 'text-[15rem] md:text-[25rem] font-bold text-blue-500 drop-shadow-2xl correct-mark leading-none';
+                feedbackText.textContent = 'おしい！';
+                feedbackText.className = 'text-4xl md:text-6xl font-bold text-blue-500 drop-shadow-lg mt-4 correct-mark bg-white px-10 py-4 rounded-full border-4 border-blue-500';
+                
+                playIncorrectSound();
+                
+                setTimeout(() => {
+                    feedbackScreen.classList.add('hidden');
+                    isAnimating = false;
+                }, 1500);
+            }
+        }
+
+        // 大量に放射状に飛ぶド派手なパーティクル
+        function createSuperParticles() {
+            const symbols = ['✨', '🌟', '⭐', '🎉', '🍎', '🎊', '🎈'];
+            const particleCount = 100; // 数を大幅に増加
+
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle text-3xl md:text-6xl';
+                particle.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                
+                // 画面中央から発生
+                const startX = window.innerWidth / 2;
+                const startY = window.innerHeight / 2;
+                
+                particle.style.left = startX + 'px';
+                particle.style.top = startY + 'px';
+                
+                // 360度全方向に飛ばす
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * window.innerWidth * 0.6 + 100; // 飛ぶ距離
+                const tx = Math.cos(angle) * velocity;
+                const ty = Math.sin(angle) * velocity;
+                
+                const duration = Math.random() * 1.5 + 1;
+                const rotation = (Math.random() - 0.5) * 1080; // 大量に回転
+                
+                particle.animate([
+                    { transform: `translate(-50%, -50%) scale(0) rotate(0deg)`, opacity: 1 },
+                    { transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${Math.random() * 1.5 + 0.5}) rotate(${rotation}deg)`, opacity: 0 }
+                ], {
+                    duration: duration * 1000,
+                    easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)', // 花火のようにスッと飛んでゆっくり消える
+                    fill: 'forwards'
+                });
+                
+                document.body.appendChild(particle);
+                
+                setTimeout(() => {
+                    particle.remove();
+                }, duration * 1000);
+            }
+        }
+
+        startBtn.addEventListener('click', () => {
+            initAudio(); 
+            startScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            createButtons();
+            generateQuestion();
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            isSoundOn = !isSoundOn;
+            soundToggleBtn.textContent = isSoundOn ? '🔊' : '🔇';
+            soundToggleBtn.classList.toggle('bg-gray-300', !isSoundOn);
+            if(isSoundOn) initAudio(); 
+        });
+
+        document.body.addEventListener('touchmove', function(e) {
+            if (e.target.tagName !== 'BUTTON') {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+    </script>
+</body>
+</html>
